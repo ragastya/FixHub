@@ -1,0 +1,214 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+model Partner {
+  id              String           @id @default(cuid())
+  name            String
+  shopName        String
+  city            String
+  district        String
+  address         String
+  phone           String
+  specialty       String
+  rating          Float            @default(4.8)
+  reviewCount     Int              @default(0)
+  verified          Boolean               @default(true)
+  curationStatus    String                @default("APPROVED")
+  curationNote      String?
+  nikKtp            String?
+  nibNumber         String?
+  experienceYears   Int                   @default(3)
+  certifications    String?
+  toolsChecklist    String?
+  bankName          String?
+  bankAccountNumber String?
+  bankAccountHolder String?
+  sopAgreed         Boolean               @default(true)
+  isPro             Boolean               @default(false)
+  proExpiresAt      DateTime?
+  createdAt         DateTime              @default(now())
+  orders            RepairOrder[]
+  sparepartOrders   SparepartOrder[]
+  withdrawals       PartnerWithdrawal[]
+  subscriptions     PartnerSubscription[]
+  accounts          UserAccount[]
+}
+
+model UserAccount {
+  id           String   @id @default(cuid())
+  email        String   @unique
+  passwordHash String
+  name         String
+  phone        String?
+  address      String?
+  jobTitle     String?
+  role         String
+  partnerId    String?
+  partner      Partner? @relation(fields: [partnerId], references: [id], onDelete: Cascade)
+  createdAt    DateTime @default(now())
+}
+
+model RepairOrder {
+  id                 String              @id @default(cuid())
+  trackingCode       String              @unique
+  customerName       String
+  customerPhone      String
+  customerEmail      String?
+  deviceType         String
+  deviceBrand        String
+  deviceModel        String
+  symptoms           String
+  symptomNotes       String?
+  aiDiagnosis        String
+  aiConfidence       Int
+  estimatedMin       Int
+  estimatedMax       Int
+  partCost           Int                 @default(0)
+  laborCost          Int                 @default(0)
+  returnShippingFee  Int                 @default(0)
+  damageReport       String?
+  partsToReplace     String?
+  b2bDeducted        Int                 @default(0)
+  finalQuote         Int?
+  pickupMethod       String              @default("INSURED_PICKUP")
+  pickupFee          Int                 @default(0)
+  pickupAddress      String?
+  status             String              @default("DIAGNOSED")
+  escrowStatus       String              @default("UNPAID")
+  paymentMethod      String?
+  platformFee        Int                 @default(0)
+  partnerPayout      Int                 @default(0)
+  warrantyDays       Int                 @default(60)
+  warrantyExpiresAt  DateTime?
+  warrantyCode       String?             @unique
+  warrantyClaimed      Boolean             @default(false)
+  warrantyClaimNote    String?
+  cancelledBy          String?
+  cancelReason         String?
+  cancelRequestedBy    String?
+  cancelRequestReason  String?
+  cancelReturnMethod   String?
+  cancelReturnFee      Int                 @default(0)
+  cancelReturnPaid     Boolean             @default(false)
+  cancelReturnStatus   String?
+  cancelReturnCourier  String?
+  customerRating       Int?
+  customerReview       String?
+  ratedAt              DateTime?
+  partnerId            String
+  partner            Partner             @relation(fields: [partnerId], references: [id])
+  componentSeals     ComponentSeal[]
+  timelineEvents     TimelineEvent[]
+  escrowTransactions EscrowTransaction[]
+  messages           OrderMessage[]
+  createdAt          DateTime            @default(now())
+  updatedAt          DateTime            @updatedAt
+}
+
+model ComponentSeal {
+  id            String      @id @default(cuid())
+  orderId       String
+  order         RepairOrder @relation(fields: [orderId], references: [id], onDelete: Cascade)
+  componentType String
+  brandSpec     String
+  serialNumber  String
+  conditionNote String
+  sealHash      String
+  lockedAt      DateTime    @default(now())
+}
+
+model TimelineEvent {
+  id          String      @id @default(cuid())
+  orderId     String
+  order       RepairOrder @relation(fields: [orderId], references: [id], onDelete: Cascade)
+  status      String
+  title       String
+  description String
+  actor       String      @default("SYSTEM")
+  createdAt   DateTime    @default(now())
+}
+
+model EscrowTransaction {
+  id            String      @id @default(cuid())
+  orderId       String
+  order         RepairOrder @relation(fields: [orderId], references: [id], onDelete: Cascade)
+  type          String
+  amount        Int
+  platformFee   Int         @default(0)
+  partnerPayout Int         @default(0)
+  gateway       String      @default("MIDTRANS_SNAP")
+  referenceId   String
+  status        String      @default("SUCCESS")
+  createdAt     DateTime    @default(now())
+}
+
+model Sparepart {
+  id             String   @id @default(cuid())
+  sku            String   @unique
+  name           String
+  category       String
+  grade          String
+  compatibleWith String
+  wholesalePrice Int
+  retailEstimate Int
+  stock          Int
+  warrantyMonths Int      @default(6)
+  supplierName   String
+  createdAt      DateTime @default(now())
+}
+
+model SparepartOrder {
+  id                 String   @id @default(cuid())
+  orderCode          String   @unique
+  partnerId          String
+  partner            Partner  @relation(fields: [partnerId], references: [id])
+  totalAmount        Int
+  paidAmount         Int      @default(0)
+  linkedOrderCode    String?
+  settledByOrderCode String?
+  itemsJson          String
+  priorityShipping   Boolean  @default(false)
+  status             String   @default("UNPAID")
+  createdAt          DateTime @default(now())
+}
+
+model OrderMessage {
+  id         String      @id @default(cuid())
+  orderId    String
+  order      RepairOrder @relation(fields: [orderId], references: [id], onDelete: Cascade)
+  sender     String
+  senderName String
+  message    String
+  createdAt  DateTime    @default(now())
+}
+
+model PartnerWithdrawal {
+  id            String   @id @default(cuid())
+  withdrawCode  String   @unique
+  partnerId     String
+  partner       Partner  @relation(fields: [partnerId], references: [id], onDelete: Cascade)
+  amount        Int
+  bankName      String
+  accountNumber String
+  accountHolder String
+  status        String   @default("COMPLETED")
+  createdAt     DateTime @default(now())
+}
+
+model PartnerSubscription {
+  id            String   @id @default(cuid())
+  subCode       String   @unique
+  partnerId     String
+  partner       Partner  @relation(fields: [partnerId], references: [id], onDelete: Cascade)
+  planName      String   @default("FIXHUB_PRO_MONTHLY")
+  amount        Int      @default(199000)
+  paymentMethod String
+  activeUntil   DateTime
+  createdAt     DateTime @default(now())
+}
