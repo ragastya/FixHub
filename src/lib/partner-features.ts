@@ -85,11 +85,18 @@ export async function addOrderMessage(params: {
   message: string;
 }): Promise<ChatMessageRow> {
   const id = makeId();
-  const nowIso = new Date().toISOString();
-  await prisma.$executeRaw`
-    INSERT INTO "OrderMessage" ("id", "orderId", "sender", "senderName", "message", "createdAt")
-    VALUES (${id}, ${params.orderId}, ${params.sender}, ${params.senderName}, ${params.message}, ${nowIso})
-  `;
+  const now = new Date();
+  const nowIso = now.toISOString();
+  await prisma.orderMessage.create({
+    data: {
+      id,
+      orderId: params.orderId,
+      sender: params.sender,
+      senderName: params.senderName,
+      message: params.message,
+      createdAt: now,
+    },
+  });
   return {
     id,
     orderId: params.orderId,
@@ -109,7 +116,8 @@ export async function submitOrderRating(params: {
 }) {
   const cleanRating = Math.min(5, Math.max(1, Math.round(params.rating)));
   const cleanReview = params.review.trim();
-  const nowIso = new Date().toISOString();
+  const now = new Date();
+  const nowIso = now.toISOString();
 
   const prevRows = await prisma.$queryRaw<
     Array<{ customerRating: number | bigint | null }>
@@ -121,13 +129,14 @@ export async function submitOrderRating(params: {
       ? Number(prevRows[0].customerRating)
       : null;
 
-  await prisma.$executeRaw`
-    UPDATE "RepairOrder"
-    SET "customerRating" = ${cleanRating},
-        "customerReview" = ${cleanReview},
-        "ratedAt" = ${nowIso}
-    WHERE "id" = ${params.orderId}
-  `;
+  await prisma.repairOrder.update({
+    where: { id: params.orderId },
+    data: {
+      customerRating: cleanRating,
+      customerReview: cleanReview,
+      ratedAt: now,
+    },
+  });
 
   const partner = await prisma.partner.findUnique({
     where: { id: params.partnerId },
@@ -292,12 +301,22 @@ export async function createPartnerCashOut(params: {
 
   const id = makeId();
   const withdrawCode = `WD-${Math.floor(100000 + Math.random() * 899999)}`;
-  const nowIso = new Date().toISOString();
+  const now = new Date();
+  const nowIso = now.toISOString();
 
-  await prisma.$executeRaw`
-    INSERT INTO "PartnerWithdrawal" ("id", "withdrawCode", "partnerId", "amount", "bankName", "accountNumber", "accountHolder", "status", "createdAt")
-    VALUES (${id}, ${withdrawCode}, ${params.partnerId}, ${amount}, ${params.bankName.trim()}, ${params.accountNumber.trim()}, ${params.accountHolder.trim()}, 'COMPLETED', ${nowIso})
-  `;
+  await prisma.partnerWithdrawal.create({
+    data: {
+      id,
+      withdrawCode,
+      partnerId: params.partnerId,
+      amount,
+      bankName: params.bankName.trim(),
+      accountNumber: params.accountNumber.trim(),
+      accountHolder: params.accountHolder.trim(),
+      status: "COMPLETED",
+      createdAt: now,
+    },
+  });
 
   return {
     id,
@@ -331,28 +350,30 @@ export async function subscribePartnerPro(params: {
     wallet.proExpiresAt && new Date(wallet.proExpiresAt).getTime() > Date.now()
       ? new Date(wallet.proExpiresAt)
       : new Date();
-  const activeUntilIso = new Date(
-    baseDate.getTime() + 30 * 24 * 60 * 60 * 1000
-  ).toISOString();
-  const nowIso = new Date().toISOString();
+  const activeUntil = new Date(baseDate.getTime() + 30 * 24 * 60 * 60 * 1000);
+  const activeUntilIso = activeUntil.toISOString();
+  const now = new Date();
+  const nowIso = now.toISOString();
   const id = makeId();
   const subCode = `PRO-${Math.floor(100000 + Math.random() * 899999)}`;
 
-  await prisma.$executeRaw`
-    INSERT INTO "PartnerSubscription" ("id", "subCode", "partnerId", "planName", "amount", "paymentMethod", "activeUntil", "createdAt")
-    VALUES (${id}, ${subCode}, ${params.partnerId}, 'FIXHUB_PRO_MONTHLY', ${PRO_MONTHLY_PRICE}, ${params.paymentMethod}, ${activeUntilIso}, ${nowIso})
-  `;
+  await prisma.partnerSubscription.create({
+    data: {
+      id,
+      subCode,
+      partnerId: params.partnerId,
+      planName: "FIXHUB_PRO_MONTHLY",
+      amount: PRO_MONTHLY_PRICE,
+      paymentMethod: params.paymentMethod,
+      activeUntil,
+      createdAt: now,
+    },
+  });
 
   await prisma.partner.update({
     where: { id: params.partnerId },
-    data: { isPro: true },
+    data: { isPro: true, proExpiresAt: activeUntil },
   });
-
-  await prisma.$executeRaw`
-    UPDATE "Partner"
-    SET "proExpiresAt" = ${activeUntilIso}
-    WHERE "id" = ${params.partnerId}
-  `;
 
   return {
     id,

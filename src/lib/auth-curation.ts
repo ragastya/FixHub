@@ -209,21 +209,41 @@ async function runAuthSeed() {
   if (existing.length > 0) return;
 
   const partners = await prisma.partner.findMany({ orderBy: { createdAt: "asc" } });
-  const nowIso = new Date().toISOString();
+  const now = new Date();
   const pwDefault = hashPassword("123456");
   const pwAdmin = hashPassword("admin123");
 
   // 1. Admin Account
-  await prisma.$executeRaw`
-    INSERT INTO "UserAccount" ("id", "email", "passwordHash", "name", "phone", "address", "jobTitle", "role", "partnerId", "createdAt")
-    VALUES (${makeId()}, 'admin@fixhub.id', ${pwAdmin}, 'Ragastya Arie (Admin FixHub)', '0811-9000-454', 'Kampus JGU, Grand Depok City', 'Head of Platform Operations & Partner Curation', 'ADMIN', NULL, ${nowIso})
-  `;
+  await prisma.userAccount.create({
+    data: {
+      id: makeId(),
+      email: "admin@fixhub.id",
+      passwordHash: pwAdmin,
+      name: "Ragastya Arie (Admin FixHub)",
+      phone: "0811-9000-454",
+      address: "Kampus JGU, Grand Depok City",
+      jobTitle: "Head of Platform Operations & Partner Curation",
+      role: "ADMIN",
+      partnerId: null,
+      createdAt: now,
+    },
+  });
 
   // 2. Customer Account
-  await prisma.$executeRaw`
-    INSERT INTO "UserAccount" ("id", "email", "passwordHash", "name", "phone", "address", "jobTitle", "role", "partnerId", "createdAt")
-    VALUES (${makeId()}, 'nadia.putri@jgu.ac.id', ${pwDefault}, 'Nadia Putri', '0812-3456-7890', 'Kampus JGU, Jl. Boulevard Grand Depok City', NULL, 'CUSTOMER', NULL, ${nowIso})
-  `;
+  await prisma.userAccount.create({
+    data: {
+      id: makeId(),
+      email: "nadia.putri@jgu.ac.id",
+      passwordHash: pwDefault,
+      name: "Nadia Putri",
+      phone: "0812-3456-7890",
+      address: "Kampus JGU, Jl. Boulevard Grand Depok City",
+      jobTitle: null,
+      role: "CUSTOMER",
+      partnerId: null,
+      createdAt: now,
+    },
+  });
 
   // 3. Approved Partner Accounts + KYC Data
   const partnerEmails = [
@@ -255,10 +275,20 @@ async function runAuthSeed() {
       sopAgreed: true,
     });
 
-    await prisma.$executeRaw`
-      INSERT INTO "UserAccount" ("id", "email", "passwordHash", "name", "phone", "address", "jobTitle", "role", "partnerId", "createdAt")
-      VALUES (${makeId()}, ${email}, ${pwDefault}, ${pt.name}, ${pt.phone}, ${pt.address}, 'Pemilik & Teknisi Utama', 'PARTNER', ${pt.id}, ${nowIso})
-    `;
+    await prisma.userAccount.create({
+      data: {
+        id: makeId(),
+        email,
+        passwordHash: pwDefault,
+        name: pt.name,
+        phone: pt.phone,
+        address: pt.address,
+        jobTitle: "Pemilik & Teknisi Utama",
+        role: "PARTNER",
+        partnerId: pt.id,
+        createdAt: now,
+      },
+    });
   }
 
   // 4. Seed 1 Sample PENDING Partner Applicant so Admin immediately sees Curation Notification!
@@ -297,10 +327,20 @@ async function runAuthSeed() {
     sopAgreed: true,
   });
 
-  await prisma.$executeRaw`
-    INSERT INTO "UserAccount" ("id", "email", "passwordHash", "name", "phone", "address", "jobTitle", "role", "partnerId", "createdAt")
-    VALUES (${makeId()}, 'hendro@bejilaptop.id', ${pwDefault}, 'Hendro Kusuma', '0813-8877-6655', 'Jl. Taufiqurrahman No. 14, Beji Timur, Depok', 'Pemilik & Teknisi Utama', 'PARTNER', ${pendingPartner.id}, ${nowIso})
-  `;
+  await prisma.userAccount.create({
+    data: {
+      id: makeId(),
+      email: "hendro@bejilaptop.id",
+      passwordHash: pwDefault,
+      name: "Hendro Kusuma",
+      phone: "0813-8877-6655",
+      address: "Jl. Taufiqurrahman No. 14, Beji Timur, Depok",
+      jobTitle: "Pemilik & Teknisi Utama",
+      role: "PARTNER",
+      partnerId: pendingPartner.id,
+      createdAt: now,
+    },
+  });
 }
 
 export async function findUserByEmail(email: string): Promise<UserAccountRow | null> {
@@ -391,12 +431,23 @@ export async function createUserAccount(params: {
   const id = makeId();
   const email = params.email.trim().toLowerCase();
   const passwordHash = hashPassword(params.password);
-  const nowIso = new Date().toISOString();
+  const now = new Date();
+  const nowIso = now.toISOString();
 
-  await prisma.$executeRaw`
-    INSERT INTO "UserAccount" ("id", "email", "passwordHash", "name", "phone", "address", "jobTitle", "role", "partnerId", "createdAt")
-    VALUES (${id}, ${email}, ${passwordHash}, ${params.name.trim()}, ${params.phone?.trim() || null}, ${params.address?.trim() || null}, ${params.jobTitle?.trim() || null}, ${params.role}, ${params.partnerId || null}, ${nowIso})
-  `;
+  await prisma.userAccount.create({
+    data: {
+      id,
+      email,
+      passwordHash,
+      name: params.name.trim(),
+      phone: params.phone?.trim() || null,
+      address: params.address?.trim() || null,
+      jobTitle: params.jobTitle?.trim() || null,
+      role: params.role,
+      partnerId: params.partnerId || null,
+      createdAt: now,
+    },
+  });
 
   return {
     id,
