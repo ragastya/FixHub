@@ -2,8 +2,12 @@ import type { NextConfig } from "next";
 
 const portal = process.env.FIXHUB_PORTAL;
 
+// On Vercel, Next.js must always output to ".next".
+// Only use separate distDir locally when running 3 dev servers from one folder.
 const distDir =
-  portal === "PARTNER"
+  process.env.VERCEL
+    ? ".next"
+    : portal === "PARTNER"
     ? ".next-partner"
     : portal === "ADMIN"
     ? ".next-admin"
